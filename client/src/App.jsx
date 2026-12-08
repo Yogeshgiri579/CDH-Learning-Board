@@ -211,6 +211,15 @@ export function App() {
     }
   };
 
+  const handleSelectLearningDifficulty = (difficulty) => {
+    setSearchQuery('');
+    setSelectedModule('all');
+    setSelectedDifficulty(difficulty);
+    window.requestAnimationFrame(() => {
+      prepHubRef.current?.scrollIntoView({ behavior: 'smooth' });
+    });
+  };
+
   const handlePreviewSession = (session) => {
     setPreviewModalSession(session);
   };
@@ -241,6 +250,7 @@ export function App() {
         firstSession={sessions[0]}
         onOpenQuiz={handleOpenPracticeQuiz}
         onOpenLeaderboard={() => setLeaderboardOpen(true)}
+        onSelectDifficulty={handleSelectLearningDifficulty}
       />
 
       {/* Progress & Milestone Banner */}

@@ -57,18 +57,21 @@ const LEARNING_MODES = [
   {
     name: 'Beginner Mode',
     detail: 'Upto 10 LPA',
+    difficulty: 'beginner',
     icon: Sprout,
     tone: 'green',
   },
   {
     name: 'Intermediate Mode',
     detail: 'Upto 25 LPA',
+    difficulty: 'intermediate',
     icon: Zap,
     tone: 'blue',
   },
   {
     name: 'Expert Mode',
     detail: 'Approx. 40+ LPA Target',
+    difficulty: 'advanced',
     icon: GraduationCap,
     tone: 'violet',
   },
@@ -116,6 +119,7 @@ export const Header = ({
   firstSession,
   onOpenQuiz,
   onOpenLeaderboard,
+  onSelectDifficulty,
 }) => {
   const [activeTab, setActiveTab] = useState('journey');
   const [animStep, setAnimStep] = useState(0);
@@ -378,7 +382,7 @@ export const Header = ({
                     aria-pressed={isSelected}
                     onClick={() => {
                       setSelectedMode(mode.name);
-                      onStartNow?.();
+                      onSelectDifficulty?.(mode.difficulty);
                     }}
                     className={`group flex min-h-[76px] items-center gap-3 rounded-2xl border px-4 py-3 text-left transition duration-200 hover:-translate-y-0.5 ${
                       isSelected
