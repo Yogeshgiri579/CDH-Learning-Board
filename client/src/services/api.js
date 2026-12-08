@@ -96,10 +96,10 @@ export const api = {
     });
   },
 
-  async recordQuizProgress(sessionNumber, score, totalQuestions, passed) {
+  async recordQuizProgress(sessionNumber, score, totalQuestions, passed, difficulty) {
     return request('/auth/progress/quiz', {
       method: 'POST',
-      body: JSON.stringify({ sessionNumber, score, totalQuestions, passed }),
+      body: JSON.stringify({ sessionNumber, score, totalQuestions, passed, difficulty }),
     });
   },
 

@@ -10,6 +10,7 @@ import { SessionCard } from './components/SessionCard';
 import { SessionPreviewModal } from './components/SessionPreviewModal';
 import { GitHubPreviewModal } from './components/GitHubPreviewModal';
 import { QuickQuizModal } from './components/QuickQuizModal';
+import { QuizLevelModal } from './components/QuizLevelModal';
 import { AuthModal } from './components/AuthModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { Footer } from './components/Footer';
@@ -45,7 +46,7 @@ const QUICK_SEARCH_TAGS = [
 ];
 
 export function App() {
-  const { isAuthenticated, isCompleted, toggleComplete } = useAuth();
+  const { isAuthenticated, toggleComplete } = useAuth();
   
   const [sessions, setSessions] = useState(initialSessions);
   const [viewMode, setViewMode] = useState('sheet'); // 'sheet' | 'grid'
@@ -59,6 +60,7 @@ export function App() {
   });
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [leaderboardRefreshKey, setLeaderboardRefreshKey] = useState(0);
+  const [quizLevelPickerOpen, setQuizLevelPickerOpen] = useState(false);
   
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -173,8 +175,17 @@ export function App() {
   };
 
   const handleOpenPracticeQuiz = () => {
-    const nextSession = sessions.find((session) => !isCompleted(session.sessionNumber)) || sessions[0];
-    if (nextSession) handleOpenQuiz(nextSession);
+    setQuizLevelPickerOpen(true);
+  };
+
+  const handleStartLevelQuiz = (quizData) => {
+    setQuizLevelPickerOpen(false);
+    setQuizModalState({
+      isOpen: true,
+      quizData,
+      session: null,
+      moduleTitle: 'Difficulty-based practice',
+    });
   };
 
   const handleOpenNextQuiz = (currentSession, moduleId) => {
@@ -486,6 +497,12 @@ export function App() {
           onQuizProgress={() => setLeaderboardRefreshKey((key) => key + 1)}
         />
       )}
+
+      <QuizLevelModal
+        isOpen={quizLevelPickerOpen}
+        onClose={() => setQuizLevelPickerOpen(false)}
+        onStart={handleStartLevelQuiz}
+      />
 
       {/* Auth Modal (z-[100] renders on top of everything) */}
       <AuthModal />

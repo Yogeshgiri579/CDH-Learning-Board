@@ -64,10 +64,14 @@ const getAvatarGradient = (str = 'user') => {
 
 export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshKey = 0 }) => {
   const { user } = useAuth();
-  const [leaderboard, setLeaderboard] = useState(() => cachedLeaderboardData || []);
+  const [leaderboard, setLeaderboard] = useState(() => cachedLeaderboardData?.leaderboard || []);
+  const [difficultyLeaderboards, setDifficultyLeaderboards] = useState(
+    () => cachedLeaderboardData?.levelLeaderboards || {}
+  );
   const [loading, setLoading] = useState(!cachedLeaderboardData);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('rankings'); // 'rankings' | 'badges'
+  const [activeDifficulty, setActiveDifficulty] = useState('all');
   const [displayCount, setDisplayCount] = useState(25);
   const [toastText, setToastText] = useState('');
   const badgesScrollRef = useRef(null);
@@ -163,10 +167,14 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
     try {
       const res = await api.getLeaderboard();
       if (res && res.success) {
-        const list = res.leaderboard || [];
-        cachedLeaderboardData = list;
+        const payload = {
+          leaderboard: res.leaderboard || [],
+          levelLeaderboards: res.levelLeaderboards || {},
+        };
+        cachedLeaderboardData = payload;
         cachedLeaderboardTimestamp = Date.now();
-        setLeaderboard(list);
+        setLeaderboard(payload.leaderboard);
+        setDifficultyLeaderboards(payload.levelLeaderboards);
       }
     } catch (err) {
       console.error('Failed to load leaderboard:', err);
@@ -183,16 +191,21 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
   }, [isOpen, refreshKey]);
 
   // Memoized filter for instantaneous 60fps search
+  const rankedLeaderboard = useMemo(
+    () => activeDifficulty === 'all' ? leaderboard : difficultyLeaderboards[activeDifficulty] || [],
+    [activeDifficulty, difficultyLeaderboards, leaderboard]
+  );
+
   const filteredLeaderboard = useMemo(() => {
-    if (!searchQuery.trim()) return leaderboard;
+    if (!searchQuery.trim()) return rankedLeaderboard;
     const q = searchQuery.toLowerCase().trim();
-    return leaderboard.filter((item) =>
+    return rankedLeaderboard.filter((item) =>
       item.name?.toLowerCase().includes(q) ||
       item.email?.toLowerCase().includes(q)
     );
-  }, [leaderboard, searchQuery]);
+  }, [rankedLeaderboard, searchQuery]);
 
-  const top3 = useMemo(() => leaderboard.slice(0, 3), [leaderboard]);
+  const top3 = useMemo(() => rankedLeaderboard.slice(0, 3), [rankedLeaderboard]);
 
   const userId = user?.id;
   const userEmail = user?.email?.toLowerCase();
@@ -201,6 +214,12 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
       (item) => item.id === userId || item.email?.toLowerCase() === userEmail
     )
     : null;
+  const currentUserLevelRank = userId || userEmail
+    ? rankedLeaderboard.find(
+      (item) => item.id === userId || item.email?.toLowerCase() === userEmail
+    )
+    : null;
+  const displayedUserRank = activeDifficulty === 'all' ? currentUserRank : currentUserLevelRank;
 
   if (!isOpen) return null;
 
@@ -236,7 +255,9 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                 </span>
               </div>
               <p className="text-xs text-[#8b949e]">
-                Rankings based on quizzes passed, lab checkpoints, and engineering challenges.
+                {activeDifficulty === 'all'
+                  ? 'Rankings based on quizzes passed, lab checkpoints, and engineering challenges.'
+                  : `${activeDifficulty} quiz rankings based on correct answers and accuracy.`}
               </p>
             </div>
           </div>
@@ -270,7 +291,7 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
               }`}
             >
               <Trophy className="w-3.5 h-3.5" />
-              <span>Rankings ({leaderboard.length})</span>
+              <span>Rankings ({rankedLeaderboard.length})</span>
             </button>
             <button
               onClick={() => setActiveTab('badges')}
@@ -284,6 +305,33 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
               <span>Badges ({CURRICULUM_MODULE_BADGES.length})</span>
             </button>
           </div>
+
+          {activeTab === 'rankings' && (
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                ['all', 'Overall'],
+                ['Beginner', 'Beginner / Basic'],
+                ['Intermediate', 'Intermediate'],
+                ['Advanced', 'Advanced'],
+              ].map(([difficulty, label]) => (
+                <button
+                  key={difficulty}
+                  type="button"
+                  onClick={() => {
+                    setActiveDifficulty(difficulty);
+                    setDisplayCount(25);
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                    activeDifficulty === difficulty
+                      ? 'bg-[#1f6feb] text-white'
+                      : 'bg-[#21262d] text-[#8b949e] hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {activeTab === 'rankings' && (
             <div className="relative w-full sm:w-64">
@@ -331,7 +379,9 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                     <p className="text-xs font-bold text-white truncate max-w-[100px]">{top3[1].name}</p>
                     <span className="text-xs font-mono font-bold text-slate-300 mt-0.5">{top3[1].points} pts</span>
                     <div className="mt-1 text-[10px] text-emerald-400 font-semibold">
-                      {top3[1].completedCount}/{totalSessions} Labs
+                      {activeDifficulty === 'all'
+                        ? `${top3[1].completedCount}/${totalSessions} Labs`
+                        : `${top3[1].quizzesPassed} passed`}
                     </div>
                     <div className="mt-1 text-[10px] text-cyan-300 font-semibold">
                       {top3[1].accuracy === null || top3[1].accuracy === undefined ? '—' : `${top3[1].accuracy}%`} accuracy
@@ -362,7 +412,11 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                     <span className="text-sm font-mono font-extrabold text-amber-400 mt-0.5">{top3[0].points} pts</span>
                     <div className="mt-1 flex items-center space-x-1 text-[10px] text-emerald-400 font-semibold">
                       <CheckCircle2 className="w-3 h-3" />
-                      <span>{top3[0].completedCount}/{totalSessions} Labs</span>
+                      <span>
+                        {activeDifficulty === 'all'
+                          ? `${top3[0].completedCount}/${totalSessions} Labs`
+                          : `${top3[0].quizzesPassed} passed`}
+                      </span>
                     </div>
                     <div className="mt-1 text-[10px] text-cyan-300 font-semibold">
                       {top3[0].accuracy === null || top3[0].accuracy === undefined ? '—' : `${top3[0].accuracy}%`} accuracy
@@ -392,7 +446,9 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                     <p className="text-xs font-bold text-white truncate max-w-[100px]">{top3[2].name}</p>
                     <span className="text-xs font-mono font-bold text-amber-500 mt-0.5">{top3[2].points} pts</span>
                     <div className="mt-1 text-[10px] text-emerald-400 font-semibold">
-                      {top3[2].completedCount}/{totalSessions} Labs
+                      {activeDifficulty === 'all'
+                        ? `${top3[2].completedCount}/${totalSessions} Labs`
+                        : `${top3[2].quizzesPassed} passed`}
                     </div>
                     <div className="mt-1 text-[10px] text-cyan-300 font-semibold">
                       {top3[2].accuracy === null || top3[2].accuracy === undefined ? '—' : `${top3[2].accuracy}%`} accuracy
@@ -414,29 +470,30 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
               )}
 
               {/* Personal Rank Banner (If Logged In) */}
-              {currentUserRank && (
+              {displayedUserRank && (
                 <div className="p-3.5 rounded-xl bg-[#161b22] border border-[#58a6ff]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center space-x-3">
                     <div className="w-9 h-9 rounded-lg bg-[#58a6ff]/20 text-[#58a6ff] font-bold text-sm flex items-center justify-center flex-shrink-0">
-                      #{currentUserRank.rank}
+                      #{displayedUserRank.rank}
                     </div>
                     <div>
                       <p className="text-xs font-bold text-white flex items-center space-x-2">
-                        <span>Your Standing: {currentUserRank.name}</span>
+                        <span>Your Standing: {displayedUserRank.name}</span>
                         <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#238636] text-white font-bold">You</span>
                       </p>
                       <p className="text-[11px] text-[#8b949e]">
-                            {currentUserRank.completedCount} sessions completed • {currentUserRank.quizzesPassed} quizzes passed • {currentUserRank.accuracy === null || currentUserRank.accuracy === undefined ? '—' : `${currentUserRank.accuracy}%`} accuracy
+                        {activeDifficulty === 'all' && `${displayedUserRank.completedCount} sessions completed • `}
+                        {displayedUserRank.quizzesPassed} quizzes passed • {displayedUserRank.accuracy === null || displayedUserRank.accuracy === undefined ? '—' : `${displayedUserRank.accuracy}%`} accuracy
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center space-x-3 justify-between sm:justify-end">
                     <div className="text-right">
-                      <span className="text-sm font-bold font-mono text-amber-400">{currentUserRank.points} PTS</span>
+                      <span className="text-sm font-bold font-mono text-amber-400">{displayedUserRank.points} PTS</span>
                       <p className="text-[10px] text-emerald-400 font-semibold">Keep learning to rank up!</p>
                     </div>
                     <button
-                      onClick={() => handleShareRank(currentUserRank)}
+                      onClick={() => handleShareRank(displayedUserRank)}
                       className="px-3 py-1.5 rounded-xl bg-[#0a66c2] hover:bg-[#004182] text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm transition-all cursor-pointer flex-shrink-0"
                       title="Share your ranking & stats on LinkedIn"
                     >
@@ -463,7 +520,7 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#21262d]">
-                    {loading && leaderboard.length === 0 ? (
+                    {loading && rankedLeaderboard.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="py-12 text-center text-[#8b949e]">
                           <RotateCw className="w-5 h-5 animate-spin mx-auto text-[#58a6ff] mb-2" />
@@ -474,7 +531,11 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                       <tr>
                         <td colSpan={8} className="py-12 px-4 text-center text-[#8b949e]">
                           <Trophy className="w-8 h-8 text-[#484f58] mx-auto mb-2 opacity-50" />
-                          <span>No students found matching "{searchQuery || 'current filters'}"</span>
+                          <span>
+                            {activeDifficulty !== 'all' && rankedLeaderboard.length === 0
+                              ? `No ${activeDifficulty.toLowerCase()} quiz attempts recorded yet.`
+                              : `No students found matching "${searchQuery || 'current filters'}"`}
+                          </span>
                         </td>
                       </tr>
                     ) : (
@@ -519,7 +580,9 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                               </div>
                             </td>
                             <td className="py-3 px-4 text-center font-mono text-[#c9d1d9]">
-                              {student.completedCount}/{totalSessions}
+                              {student.completedCount === undefined
+                                ? '—'
+                                : `${student.completedCount}/${totalSessions}`}
                             </td>
                             <td className="py-3 px-4 text-center font-mono text-emerald-400 font-semibold">
                               {student.quizzesPassed}
@@ -564,7 +627,7 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                             <td className="py-3 px-3 text-center">
                               {isMe ? (
                                 <button
-                                  onClick={() => handleShareRank(currentUserRank || student)}
+                              onClick={() => handleShareRank(displayedUserRank || student)}
                                   className="p-1 rounded-md bg-[#0a66c2]/20 text-[#58a6ff] hover:bg-[#0a66c2] hover:text-white transition-colors cursor-pointer"
                                   title="Share your ranking on LinkedIn"
                                 >

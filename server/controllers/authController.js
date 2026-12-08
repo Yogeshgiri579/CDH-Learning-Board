@@ -5,7 +5,11 @@ import { User, inMemoryUsers } from '../models/User.js';
 import { sessionsData } from '../data/sessionsData.js';
 import { getDbStatus } from '../config/db.js';
 import { getUnlockedCurriculumBadges } from '../../shared/curriculumBadges.mjs';
-import { getQuizAccuracy, mergeQuizProgressAttempt } from '../utils/quizProgress.js';
+import {
+  getQuizAccuracy,
+  mergeLevelQuizProgressAttempt,
+  mergeQuizProgressAttempt,
+} from '../utils/quizProgress.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'clouddevopshub_super_secret_jwt_key_2026';
 const TOTAL_SESSIONS = sessionsData.length;
@@ -438,56 +442,80 @@ export const toggleComplete = async (req, res) => {
 export const recordQuizProgress = async (req, res) => {
   try {
     const userId = req.user?.id;
-    const { sessionNumber, score, totalQuestions, passed } = req.body;
+    const { sessionNumber, score, totalQuestions, passed, difficulty } = req.body;
+    const hasSessionNumber = sessionNumber !== undefined && sessionNumber !== null && sessionNumber !== '';
 
-    if (sessionNumber === undefined || score === undefined || totalQuestions === undefined) {
-      return res.status(400).json({ success: false, message: 'sessionNumber, score, and totalQuestions are required' });
+    if ((!hasSessionNumber && !difficulty) || score === undefined || totalQuestions === undefined) {
+      return res.status(400).json({ success: false, message: 'A sessionNumber or difficulty, score, and totalQuestions are required' });
     }
 
-    const sNum = Number(sessionNumber);
+    const sNum = hasSessionNumber ? Number(sessionNumber) : null;
     const numScore = Number(score);
     const numTotal = Number(totalQuestions);
-    if (!Number.isInteger(sNum) || sNum < 0 || !Number.isInteger(numScore) || !Number.isInteger(numTotal)
+    if ((hasSessionNumber && (!Number.isInteger(sNum) || sNum < 0)) || !Number.isInteger(numScore) || !Number.isInteger(numTotal)
       || numScore < 0 || numTotal < 1 || numScore > numTotal) {
       return res.status(400).json({ success: false, message: 'Session number, score, and question count must be valid integers; score and question count must be in range' });
+    }
+    const validDifficulties = ['Beginner', 'Intermediate', 'Advanced'];
+    if (difficulty && !validDifficulties.includes(difficulty)) {
+      return res.status(400).json({ success: false, message: 'Difficulty must be Beginner, Intermediate, or Advanced' });
     }
     const percentage = numTotal > 0 ? Math.round((numScore / numTotal) * 100) : 0;
     const isPassed = passed !== undefined ? Boolean(passed) : percentage >= 60;
 
     const record = {
-      sessionNumber: sNum,
       score: numScore,
       totalQuestions: numTotal,
       percentage,
       passed: isPassed,
       completedAt: new Date(),
     };
+    if (hasSessionNumber) record.sessionNumber = sNum;
 
     const isMongo = getDbStatus();
 
     if (isMongo && mongoose.Types.ObjectId.isValid(userId)) {
       const user = await User.findById(userId);
       if (user) {
-        if (!user.quizProgress) user.quizProgress = [];
-        const existingIdx = user.quizProgress.findIndex((q) => q.sessionNumber === sNum);
-        if (existingIdx >= 0) {
-          user.quizProgress[existingIdx] = mergeQuizProgressAttempt(user.quizProgress[existingIdx], record);
-        } else {
-          user.quizProgress.push(mergeQuizProgressAttempt(null, record));
+        if (hasSessionNumber) {
+          if (!user.quizProgress) user.quizProgress = [];
+          const existingIdx = user.quizProgress.findIndex((q) => q.sessionNumber === sNum);
+          if (existingIdx >= 0) {
+            user.quizProgress[existingIdx] = mergeQuizProgressAttempt(user.quizProgress[existingIdx], record);
+          } else {
+            user.quizProgress.push(mergeQuizProgressAttempt(null, record));
+          }
         }
 
-        if (isPassed && !user.completedSessions.includes(sNum)) {
+        if (difficulty) {
+          if (!user.levelQuizProgress) user.levelQuizProgress = [];
+          const existingLevelIdx = user.levelQuizProgress.findIndex((q) => q.difficulty === difficulty);
+          const levelAttempt = { ...record, difficulty };
+          if (existingLevelIdx >= 0) {
+            user.levelQuizProgress[existingLevelIdx] = mergeLevelQuizProgressAttempt(
+              user.levelQuizProgress[existingLevelIdx],
+              levelAttempt
+            );
+          } else {
+            user.levelQuizProgress.push(mergeLevelQuizProgressAttempt(null, levelAttempt));
+          }
+        }
+
+        if (hasSessionNumber && isPassed && !user.completedSessions.includes(sNum)) {
           user.completedSessions.push(sNum);
         }
 
-        user.badges = calculateBadges(user.completedSessions, user.quizProgress);
-        user.points = calculatePoints(user.completedSessions, user.quizProgress);
+        if (hasSessionNumber) {
+          user.badges = calculateBadges(user.completedSessions, user.quizProgress);
+          user.points = calculatePoints(user.completedSessions, user.quizProgress);
+        }
 
         await user.save();
         invalidateLeaderboardCache();
         return res.json({
           success: true,
           quizProgress: user.quizProgress,
+          levelQuizProgress: user.levelQuizProgress,
           completedSessions: user.completedSessions,
           points: user.points,
           badges: user.badges,
@@ -499,27 +527,51 @@ export const recordQuizProgress = async (req, res) => {
     // Memory store fallback
     let user = inMemoryUsers.find((u) => u._id === userId || u.email?.toLowerCase() === req.user?.email?.toLowerCase());
     if (!user) {
-      user = { _id: userId, email: req.user?.email, completedSessions: [0], quizProgress: [] };
+      user = {
+        _id: userId,
+        email: req.user?.email,
+        completedSessions: [0],
+        quizProgress: [],
+        levelQuizProgress: [],
+      };
       inMemoryUsers.push(user);
     }
-    if (!user.quizProgress) user.quizProgress = [];
-    const existingIdx = user.quizProgress.findIndex((q) => q.sessionNumber === sNum);
-    if (existingIdx >= 0) {
-      user.quizProgress[existingIdx] = mergeQuizProgressAttempt(user.quizProgress[existingIdx], record);
-    } else {
-      user.quizProgress.push(mergeQuizProgressAttempt(null, record));
+    if (hasSessionNumber) {
+      if (!user.quizProgress) user.quizProgress = [];
+      const existingIdx = user.quizProgress.findIndex((q) => q.sessionNumber === sNum);
+      if (existingIdx >= 0) {
+        user.quizProgress[existingIdx] = mergeQuizProgressAttempt(user.quizProgress[existingIdx], record);
+      } else {
+        user.quizProgress.push(mergeQuizProgressAttempt(null, record));
+      }
     }
-    if (isPassed && !user.completedSessions.includes(sNum)) {
+    if (difficulty) {
+      if (!user.levelQuizProgress) user.levelQuizProgress = [];
+      const existingLevelIdx = user.levelQuizProgress.findIndex((q) => q.difficulty === difficulty);
+      const levelAttempt = { ...record, difficulty };
+      if (existingLevelIdx >= 0) {
+        user.levelQuizProgress[existingLevelIdx] = mergeLevelQuizProgressAttempt(
+          user.levelQuizProgress[existingLevelIdx],
+          levelAttempt
+        );
+      } else {
+        user.levelQuizProgress.push(mergeLevelQuizProgressAttempt(null, levelAttempt));
+      }
+    }
+    if (hasSessionNumber && isPassed && !user.completedSessions.includes(sNum)) {
       user.completedSessions.push(sNum);
     }
 
-    user.badges = calculateBadges(user.completedSessions, user.quizProgress);
-    user.points = calculatePoints(user.completedSessions, user.quizProgress);
+    if (hasSessionNumber) {
+      user.badges = calculateBadges(user.completedSessions, user.quizProgress);
+      user.points = calculatePoints(user.completedSessions, user.quizProgress);
+    }
     invalidateLeaderboardCache();
 
     return res.json({
       success: true,
       quizProgress: user.quizProgress,
+      levelQuizProgress: user.levelQuizProgress,
       completedSessions: user.completedSessions,
       points: user.points,
       badges: user.badges,
@@ -554,7 +606,7 @@ export const getLeaderboard = async (req, res) => {
 
     if (isMongo) {
       users = await User.find({ role: { $ne: 'admin' } })
-        .select('name email points completedSessions quizProgress.sessionNumber quizProgress.passed quizProgress.score quizProgress.totalQuestions quizProgress.totalAttempts quizProgress.totalCorrectAnswers quizProgress.totalQuestionsAttempted role')
+        .select('name email points completedSessions quizProgress.sessionNumber quizProgress.passed quizProgress.score quizProgress.totalQuestions quizProgress.totalAttempts quizProgress.totalCorrectAnswers quizProgress.totalQuestionsAttempted levelQuizProgress.difficulty levelQuizProgress.totalAttempts levelQuizProgress.totalCorrectAnswers levelQuizProgress.totalQuestionsAttempted levelQuizProgress.quizzesPassed role')
         .lean();
     } else {
       users = inMemoryUsers.filter((u) => u.role !== 'admin');
@@ -590,10 +642,37 @@ export const getLeaderboard = async (req, res) => {
       rank: index + 1,
     }));
 
+    const levelLeaderboards = Object.fromEntries(
+      ['Beginner', 'Intermediate', 'Advanced'].map((difficulty) => {
+        const levelRankings = users
+          .map((user) => {
+            const progress = (user.levelQuizProgress || []).find((entry) => entry.difficulty === difficulty);
+            if (!progress || !progress.totalAttempts) return null;
+            const questionsAttempted = Number(progress.totalQuestionsAttempted) || 0;
+            return {
+              id: user._id,
+              name: user.name,
+              email: user.email,
+              difficulty,
+              points: Number(progress.totalCorrectAnswers) || 0,
+              quizzesPassed: Number(progress.quizzesPassed) || 0,
+              accuracy: questionsAttempted
+                ? Math.round(((Number(progress.totalCorrectAnswers) || 0) / questionsAttempted) * 100)
+                : null,
+              questionsAttempted,
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => b.points - a.points || (b.accuracy || 0) - (a.accuracy || 0));
+        return [difficulty, levelRankings.map((item, index) => ({ ...item, rank: index + 1 }))];
+      })
+    );
+
     cachedLeaderboardPayload = {
       success: true,
       count: ranked.length,
       leaderboard: ranked,
+      levelLeaderboards,
     };
     cachedLeaderboardTimestamp = Date.now();
 

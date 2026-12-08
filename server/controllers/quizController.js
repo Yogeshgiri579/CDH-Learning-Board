@@ -15,6 +15,16 @@ export const getQuizzes = async (req, res) => {
         await QuizQuestion.insertMany(seedData);
       }
 
+      const advancedQuestionCount = await QuizQuestion.countDocuments({ difficulty: 'Advanced' });
+      if (advancedQuestionCount === 0) {
+        const advancedQuestions = defaultQuizQuestions
+          .filter((question) => question.difficulty === 'Advanced')
+          .map(({ _id, ...rest }) => rest);
+        if (advancedQuestions.length > 0) {
+          await QuizQuestion.insertMany(advancedQuestions);
+        }
+      }
+
       let filter = {};
       if (sessionNumber !== undefined && sessionNumber !== '') {
         filter.sessionNumber = parseInt(sessionNumber, 10);

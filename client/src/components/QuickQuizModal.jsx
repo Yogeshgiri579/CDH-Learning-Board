@@ -62,7 +62,7 @@ export const QuickQuizModal = ({
       setCurrentIndex((prev) => prev + 1);
     } else {
       setIsFinished(true);
-      if (session?.sessionNumber !== undefined && recordQuizProgress) {
+      if ((session?.sessionNumber !== undefined || quizData.difficulty) && recordQuizProgress) {
         let correct = 0;
         questions.forEach((q, idx) => {
           if (selectedAnswers[idx] === q.correctIndex) {
@@ -70,7 +70,13 @@ export const QuickQuizModal = ({
           }
         });
         const percent = Math.round((correct / totalQuestions) * 100);
-        recordQuizProgress(session.sessionNumber, correct, totalQuestions, percent >= 60)
+        recordQuizProgress(
+          session?.sessionNumber,
+          correct,
+          totalQuestions,
+          percent >= 60,
+          quizData.difficulty
+        )
           .then((result) => {
             if (result?.success) onQuizProgress?.();
           })
@@ -131,6 +137,11 @@ export const QuickQuizModal = ({
                 <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#21262d] text-[#58a6ff] border border-[#30363d]">
                   {session ? `Session #${session.sessionNumber.toString().padStart(2, '0')}` : 'Module Assessment'}
                 </span>
+                {quizData.difficulty && (
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#21262d] text-emerald-300 border border-[#30363d]">
+                    {quizData.difficulty}
+                  </span>
+                )}
                 <span className="text-xs text-[#8b949e] truncate">
                   {moduleTitle || session?.module || 'DevOps Challenge'}
                 </span>

@@ -197,15 +197,16 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const recordQuizProgress = async (sessionNumber, score, totalQuestions, passed) => {
+  const recordQuizProgress = async (sessionNumber, score, totalQuestions, passed, difficulty) => {
     if (!user) return { success: false };
     try {
-      const res = await api.recordQuizProgress(sessionNumber, score, totalQuestions, passed);
+      const res = await api.recordQuizProgress(sessionNumber, score, totalQuestions, passed, difficulty);
       if (res && res.success) {
         setUser((prev) => {
           const updated = {
             ...prev,
-            quizProgress: res.quizProgress,
+            ...(res.quizProgress ? { quizProgress: res.quizProgress } : {}),
+            ...(res.levelQuizProgress ? { levelQuizProgress: res.levelQuizProgress } : {}),
             completedSessions: res.completedSessions || prev?.completedSessions || [],
           };
           try {
@@ -213,7 +214,7 @@ export const AuthProvider = ({ children }) => {
           } catch {}
           return updated;
         });
-        return { success: true, quizProgress: res.quizProgress };
+        return { success: true, quizProgress: res.quizProgress, levelQuizProgress: res.levelQuizProgress };
       }
     } catch (err) {
       console.error('Error saving quiz progress:', err);

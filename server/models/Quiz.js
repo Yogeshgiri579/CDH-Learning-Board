@@ -219,6 +219,91 @@ export const defaultQuizQuestions = [
     difficulty: 'Intermediate',
     tags: ['Linux', 'systemd'],
     createdAt: new Date().toISOString(),
+  },
+  {
+    _id: 'q_adv_1',
+    sessionNumber: null,
+    moduleId: 'm8',
+    question: 'What does Terraform state locking prevent when multiple engineers run Terraform against the same state?',
+    options: [
+      'Concurrent operations from changing the state at the same time',
+      'Terraform from downloading provider plugins',
+      'Users from reading output values',
+      'The plan command from detecting drift'
+    ],
+    correctIndex: 0,
+    explanation: 'State locking prevents concurrent state writes that could overwrite each other and leave infrastructure state inconsistent.',
+    difficulty: 'Advanced',
+    tags: ['Terraform', 'State', 'IaC'],
+    createdAt: new Date().toISOString(),
+  },
+  {
+    _id: 'q_adv_2',
+    sessionNumber: null,
+    moduleId: 'm8',
+    question: 'In Kubernetes, what is the operational difference between a failed readiness probe and a failed liveness probe?',
+    options: [
+      'Readiness removes the pod from service endpoints; liveness can trigger a container restart',
+      'Readiness restarts the node; liveness removes the deployment',
+      'Both probes only change pod scheduling priority',
+      'Liveness removes the pod from service endpoints without restarting it'
+    ],
+    correctIndex: 0,
+    explanation: 'A readiness failure marks a pod as not ready to receive traffic, while repeated liveness failures cause Kubernetes to restart the affected container.',
+    difficulty: 'Advanced',
+    tags: ['Kubernetes', 'Probes', 'Reliability'],
+    createdAt: new Date().toISOString(),
+  },
+  {
+    _id: 'q_adv_3',
+    sessionNumber: null,
+    moduleId: 'm8',
+    question: 'Why is workload identity federation preferred over long-lived cloud access keys in a CI pipeline?',
+    options: [
+      'It exchanges a trusted identity token for short-lived credentials without storing a permanent key',
+      'It disables permission checks during deployment',
+      'It makes every pipeline run use the cloud account root user',
+      'It stores credentials in the repository so jobs can share them'
+    ],
+    correctIndex: 0,
+    explanation: 'Federation lets a CI identity obtain scoped, temporary credentials, reducing the risk and maintenance burden of long-lived secrets.',
+    difficulty: 'Advanced',
+    tags: ['CI/CD', 'Cloud IAM', 'Security'],
+    createdAt: new Date().toISOString(),
+  },
+  {
+    _id: 'q_adv_4',
+    sessionNumber: null,
+    moduleId: 'm8',
+    question: 'What is the main purpose of a canary deployment?',
+    options: [
+      'Expose a small portion of traffic to a new version and evaluate it before wider rollout',
+      'Replace every production instance at once to avoid mixed versions',
+      'Skip monitoring because only a few users receive the release',
+      'Keep the previous version running without routing traffic to it'
+    ],
+    correctIndex: 0,
+    explanation: 'A canary limits initial exposure, allowing teams to assess health and user impact before increasing traffic to the new version.',
+    difficulty: 'Advanced',
+    tags: ['Deployment', 'CI/CD', 'Reliability'],
+    createdAt: new Date().toISOString(),
+  },
+  {
+    _id: 'q_adv_5',
+    sessionNumber: null,
+    moduleId: 'm8',
+    question: 'Why should a service-level objective (SLO) be paired with an error budget?',
+    options: [
+      'The budget quantifies acceptable unreliability and helps balance release velocity with reliability',
+      'The budget guarantees there will never be an outage',
+      'The budget replaces the need to monitor service-level indicators',
+      'The budget measures only infrastructure spending'
+    ],
+    correctIndex: 0,
+    explanation: 'An error budget translates an SLO into an allowance for failure, providing a data-informed way to balance changes and reliability work.',
+    difficulty: 'Advanced',
+    tags: ['SRE', 'SLO', 'Reliability'],
+    createdAt: new Date().toISOString(),
   }
 ];
 

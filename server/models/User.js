@@ -71,6 +71,19 @@ const userSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    levelQuizProgress: {
+      type: [
+        {
+          difficulty: { type: String, enum: ['Beginner', 'Intermediate', 'Advanced'], required: true },
+          totalAttempts: { type: Number, default: 0 },
+          totalCorrectAnswers: { type: Number, default: 0 },
+          totalQuestionsAttempted: { type: Number, default: 0 },
+          quizzesPassed: { type: Number, default: 0 },
+          completedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,
@@ -96,6 +109,7 @@ export const inMemoryUsers = [
     completedSessions: [],
     bookmarkedSessions: [],
     quizProgress: [],
+    levelQuizProgress: [],
     createdAt: new Date('2026-09-01T10:00:00Z').toISOString(),
   },
 ];

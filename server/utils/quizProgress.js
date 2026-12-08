@@ -32,6 +32,15 @@ export const mergeQuizProgressAttempt = (previous, attempt) => {
   };
 };
 
+export const mergeLevelQuizProgressAttempt = (previous, attempt) => ({
+  difficulty: attempt.difficulty,
+  totalAttempts: asNumber(previous?.totalAttempts) + 1,
+  totalCorrectAnswers: asNumber(previous?.totalCorrectAnswers) + asNumber(attempt.score),
+  totalQuestionsAttempted: asNumber(previous?.totalQuestionsAttempted) + asNumber(attempt.totalQuestions),
+  quizzesPassed: asNumber(previous?.quizzesPassed) + (attempt.passed ? 1 : 0),
+  completedAt: attempt.completedAt,
+});
+
 export const getQuizAccuracy = (quizProgress = []) => {
   const totals = quizProgress.reduce(
     (result, progress) => {
