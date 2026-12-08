@@ -6,7 +6,7 @@ import { shuffleQuizAnswers } from '../utils/shuffleQuizAnswers';
 const LEVELS = [
   {
     difficulty: 'Beginner',
-    title: 'Beginner / Basic',
+    title: 'Basic',
     description: 'Build confidence with the fundamentals.',
     color: 'text-emerald-300 border-emerald-700/70 hover:border-emerald-400',
   },
@@ -23,6 +23,8 @@ const LEVELS = [
     color: 'text-violet-300 border-violet-700/70 hover:border-violet-400',
   },
 ];
+
+const quizQuestionCache = new Map();
 
 const shuffleQuestions = (questions) => {
   const shuffled = [...questions];
@@ -43,13 +45,17 @@ export function QuizLevelModal({ isOpen, onClose, onStart }) {
     setLoadingDifficulty(difficulty);
     setErrorMessage('');
     try {
-      const response = await api.getQuizzes({ difficulty });
-      if (!response?.success) {
-        setErrorMessage(response?.message || 'Unable to load quizzes. Please try again.');
-        return;
+      let questions = quizQuestionCache.get(difficulty);
+      if (!questions) {
+        const response = await api.getQuizzes({ difficulty });
+        if (!response?.success) {
+          setErrorMessage(response?.message || 'Unable to load quizzes. Please try again.');
+          return;
+        }
+        questions = response.questions || [];
+        if (questions.length > 0) quizQuestionCache.set(difficulty, questions);
       }
 
-      const questions = response.questions || [];
       if (questions.length === 0) {
         setErrorMessage(`There are no ${difficulty.toLowerCase()} questions available yet.`);
         return;

@@ -239,7 +239,7 @@ export function App() {
         onStartNow={handleStartNow}
         onPreviewSession0={handlePreviewSession}
         firstSession={sessions[0]}
-        onOpenQuiz={handleOpenQuiz}
+        onOpenQuiz={handleOpenPracticeQuiz}
         onOpenLeaderboard={() => setLeaderboardOpen(true)}
       />
 
@@ -511,7 +511,6 @@ export function App() {
       <LeaderboardModal 
         isOpen={leaderboardOpen} 
         onClose={() => setLeaderboardOpen(false)} 
-        totalSessions={sessions.length}
         refreshKey={leaderboardRefreshKey}
       />
 

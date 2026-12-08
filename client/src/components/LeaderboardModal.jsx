@@ -62,16 +62,15 @@ const getAvatarGradient = (str = 'user') => {
   return AVATAR_GRADIENTS[index];
 };
 
-export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshKey = 0 }) => {
+export const LeaderboardModal = ({ isOpen, onClose, refreshKey = 0 }) => {
   const { user } = useAuth();
-  const [leaderboard, setLeaderboard] = useState(() => cachedLeaderboardData?.leaderboard || []);
   const [difficultyLeaderboards, setDifficultyLeaderboards] = useState(
     () => cachedLeaderboardData?.levelLeaderboards || {}
   );
   const [loading, setLoading] = useState(!cachedLeaderboardData);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('rankings'); // 'rankings' | 'badges'
-  const [activeDifficulty, setActiveDifficulty] = useState('all');
+  const [activeDifficulty, setActiveDifficulty] = useState('Beginner');
   const [displayCount, setDisplayCount] = useState(25);
   const [toastText, setToastText] = useState('');
   const badgesScrollRef = useRef(null);
@@ -168,12 +167,10 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
       const res = await api.getLeaderboard();
       if (res && res.success) {
         const payload = {
-          leaderboard: res.leaderboard || [],
           levelLeaderboards: res.levelLeaderboards || {},
         };
         cachedLeaderboardData = payload;
         cachedLeaderboardTimestamp = Date.now();
-        setLeaderboard(payload.leaderboard);
         setDifficultyLeaderboards(payload.levelLeaderboards);
       }
     } catch (err) {
@@ -192,8 +189,8 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
 
   // Memoized filter for instantaneous 60fps search
   const rankedLeaderboard = useMemo(
-    () => activeDifficulty === 'all' ? leaderboard : difficultyLeaderboards[activeDifficulty] || [],
-    [activeDifficulty, difficultyLeaderboards, leaderboard]
+    () => difficultyLeaderboards[activeDifficulty] || [],
+    [activeDifficulty, difficultyLeaderboards]
   );
 
   const filteredLeaderboard = useMemo(() => {
@@ -210,16 +207,11 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
   const userId = user?.id;
   const userEmail = user?.email?.toLowerCase();
   const currentUserRank = userId || userEmail
-    ? leaderboard.find(
-      (item) => item.id === userId || item.email?.toLowerCase() === userEmail
-    )
-    : null;
-  const currentUserLevelRank = userId || userEmail
     ? rankedLeaderboard.find(
       (item) => item.id === userId || item.email?.toLowerCase() === userEmail
     )
     : null;
-  const displayedUserRank = activeDifficulty === 'all' ? currentUserRank : currentUserLevelRank;
+  const displayedUserRank = currentUserRank;
 
   if (!isOpen) return null;
 
@@ -255,9 +247,7 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                 </span>
               </div>
               <p className="text-xs text-[#8b949e]">
-                {activeDifficulty === 'all'
-                  ? 'Rankings based on quizzes passed, lab checkpoints, and engineering challenges.'
-                  : `${activeDifficulty} quiz rankings based on correct answers and accuracy.`}
+                {`${activeDifficulty === 'Beginner' ? 'Basic' : activeDifficulty} quiz rankings based on correct answers and accuracy.`}
               </p>
             </div>
           </div>
@@ -309,8 +299,7 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
           {activeTab === 'rankings' && (
             <div className="flex flex-wrap gap-1.5">
               {[
-                ['all', 'Overall'],
-                ['Beginner', 'Beginner / Basic'],
+                ['Beginner', 'Basic'],
                 ['Intermediate', 'Intermediate'],
                 ['Advanced', 'Advanced'],
               ].map(([difficulty, label]) => (
@@ -379,9 +368,7 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                     <p className="text-xs font-bold text-white truncate max-w-[100px]">{top3[1].name}</p>
                     <span className="text-xs font-mono font-bold text-slate-300 mt-0.5">{top3[1].points} pts</span>
                     <div className="mt-1 text-[10px] text-emerald-400 font-semibold">
-                      {activeDifficulty === 'all'
-                        ? `${top3[1].completedCount}/${totalSessions} Labs`
-                        : `${top3[1].quizzesPassed} passed`}
+                      {top3[1].quizzesPassed} passed
                     </div>
                     <div className="mt-1 text-[10px] text-cyan-300 font-semibold">
                       {top3[1].accuracy === null || top3[1].accuracy === undefined ? '—' : `${top3[1].accuracy}%`} accuracy
@@ -413,9 +400,7 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                     <div className="mt-1 flex items-center space-x-1 text-[10px] text-emerald-400 font-semibold">
                       <CheckCircle2 className="w-3 h-3" />
                       <span>
-                        {activeDifficulty === 'all'
-                          ? `${top3[0].completedCount}/${totalSessions} Labs`
-                          : `${top3[0].quizzesPassed} passed`}
+                        {top3[0].quizzesPassed} passed
                       </span>
                     </div>
                     <div className="mt-1 text-[10px] text-cyan-300 font-semibold">
@@ -446,9 +431,7 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                     <p className="text-xs font-bold text-white truncate max-w-[100px]">{top3[2].name}</p>
                     <span className="text-xs font-mono font-bold text-amber-500 mt-0.5">{top3[2].points} pts</span>
                     <div className="mt-1 text-[10px] text-emerald-400 font-semibold">
-                      {activeDifficulty === 'all'
-                        ? `${top3[2].completedCount}/${totalSessions} Labs`
-                        : `${top3[2].quizzesPassed} passed`}
+                      {top3[2].quizzesPassed} passed
                     </div>
                     <div className="mt-1 text-[10px] text-cyan-300 font-semibold">
                       {top3[2].accuracy === null || top3[2].accuracy === undefined ? '—' : `${top3[2].accuracy}%`} accuracy
@@ -482,7 +465,6 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                         <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#238636] text-white font-bold">You</span>
                       </p>
                       <p className="text-[11px] text-[#8b949e]">
-                        {activeDifficulty === 'all' && `${displayedUserRank.completedCount} sessions completed • `}
                         {displayedUserRank.quizzesPassed} quizzes passed • {displayedUserRank.accuracy === null || displayedUserRank.accuracy === undefined ? '—' : `${displayedUserRank.accuracy}%`} accuracy
                       </p>
                     </div>
@@ -506,15 +488,13 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
 
               {/* Rankings Table (No External Images - Ultra Fast Native Render) */}
               <div className="border border-[#30363d] rounded-2xl overflow-x-auto custom-scrollbar bg-[#010409]">
-                <table className="w-full min-w-[620px] text-left text-xs border-collapse">
+                <table className="w-full min-w-[500px] text-left text-xs border-collapse">
                   <thead>
                     <tr className="bg-[#161b22] border-b border-[#30363d] text-[#8b949e] uppercase text-[10px] font-semibold">
                       <th className="py-3 px-4 w-16 text-center">Rank</th>
                       <th className="py-3 px-4">Student</th>
-                      <th className="py-3 px-4 text-center">Sessions</th>
                       <th className="py-3 px-4 text-center">Quizzes</th>
                       <th className="py-3 px-4 text-center">Accuracy</th>
-                      <th className="py-3 px-4">Badges</th>
                       <th className="py-3 px-4 text-right">Points</th>
                       <th className="py-3 px-3 w-12 text-center">Share</th>
                     </tr>
@@ -522,18 +502,18 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                   <tbody className="divide-y divide-[#21262d]">
                     {loading && rankedLeaderboard.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-12 text-center text-[#8b949e]">
+                        <td colSpan={6} className="py-12 text-center text-[#8b949e]">
                           <RotateCw className="w-5 h-5 animate-spin mx-auto text-[#58a6ff] mb-2" />
                           <span>Loading leaderboard...</span>
                         </td>
                       </tr>
                     ) : filteredLeaderboard.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-12 px-4 text-center text-[#8b949e]">
+                        <td colSpan={6} className="py-12 px-4 text-center text-[#8b949e]">
                           <Trophy className="w-8 h-8 text-[#484f58] mx-auto mb-2 opacity-50" />
                           <span>
-                            {activeDifficulty !== 'all' && rankedLeaderboard.length === 0
-                              ? `No ${activeDifficulty.toLowerCase()} quiz attempts recorded yet.`
+                            {rankedLeaderboard.length === 0
+                              ? `No ${activeDifficulty === 'Beginner' ? 'basic' : activeDifficulty.toLowerCase()} quiz attempts recorded yet.`
                               : `No students found matching "${searchQuery || 'current filters'}"`}
                           </span>
                         </td>
@@ -543,9 +523,6 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                         const isMe = user && (student.id === user.id || student.email?.toLowerCase() === user.email?.toLowerCase());
                         const gradient = getAvatarGradient(student.name);
                         const initials = getInitials(student.name);
-                        const unlockedBadges = (student.badgeIds || [])
-                          .map((moduleId) => CURRICULUM_MODULE_BADGES.find((badge) => badge.moduleId === moduleId))
-                          .filter(Boolean);
 
                         return (
                           <tr 
@@ -579,11 +556,6 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                                 </div>
                               </div>
                             </td>
-                            <td className="py-3 px-4 text-center font-mono text-[#c9d1d9]">
-                              {student.completedCount === undefined
-                                ? '—'
-                                : `${student.completedCount}/${totalSessions}`}
-                            </td>
                             <td className="py-3 px-4 text-center font-mono text-emerald-400 font-semibold">
                               {student.quizzesPassed}
                             </td>
@@ -592,34 +564,6 @@ export const LeaderboardModal = ({ isOpen, onClose, totalSessions = 60, refreshK
                               title={student.questionsAttempted ? `${student.questionsAttempted} questions attempted` : 'No quiz attempts'}
                             >
                               {student.accuracy === null || student.accuracy === undefined ? '—' : `${student.accuracy}%`}
-                            </td>
-                            <td className="py-3 px-4">
-                              <div className="flex items-center gap-1.5 min-h-[44px]">
-                                {unlockedBadges.slice(0, 3).map((badge) => (
-                                  <span
-                                    key={badge.moduleId}
-                                    title={`Module ${badge.moduleNumber}: ${badge.title} ${badge.subtitle}`}
-                                    className="inline-flex items-center justify-center"
-                                  >
-                                    <ModuleBadgeHexagon
-                                      moduleNumber={badge.moduleNumber}
-                                      title={badge.title}
-                                      subtitle={badge.subtitle}
-                                      isUnlocked
-                                      gradient={badge.gradient}
-                                      size={48}
-                                    />
-                                  </span>
-                                ))}
-                                {unlockedBadges.length > 3 && (
-                                  <span className="text-[10px] font-semibold text-[#8b949e]">
-                                    +{unlockedBadges.length - 3}
-                                  </span>
-                                )}
-                                {unlockedBadges.length === 0 && (
-                                  <span className="text-[10px] text-[#484f58]">—</span>
-                                )}
-                              </div>
                             </td>
                             <td className="py-3 px-4 text-right font-mono font-bold text-amber-400">
                               {student.points} pts
