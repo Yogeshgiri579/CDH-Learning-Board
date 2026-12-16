@@ -9,7 +9,8 @@ import {
   ArrowRight, 
   ShieldCheck, 
   BookOpen, 
-  Check 
+  Check,
+  LoaderCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { shuffleQuizAnswers } from '../utils/shuffleQuizAnswers';
@@ -31,6 +32,8 @@ export const QuickQuizModal = ({
   const [submittedQuestions, setSubmittedQuestions] = useState({}); // { [qIndex]: true }
   const [isFinished, setIsFinished] = useState(false);
   const [questions, setQuestions] = useState(() => quizData?.questions || []);
+  const [isLoadingNextQuiz, setIsLoadingNextQuiz] = useState(false);
+  const [nextQuizError, setNextQuizError] = useState('');
 
   if (!isOpen || !quizData || !quizData.questions || quizData.questions.length === 0) {
     return null;
@@ -96,7 +99,28 @@ export const QuickQuizModal = ({
     setSelectedAnswers({});
     setSubmittedQuestions({});
     setIsFinished(false);
-    setQuestions(shuffleQuizAnswers(quizData.questions));
+    setQuestions(shuffleQuizAnswers(questions));
+    setNextQuizError('');
+  };
+
+  const handleNextQuiz = async () => {
+    setIsLoadingNextQuiz(true);
+    setNextQuizError('');
+    try {
+      const nextQuizData = await onNextQuiz();
+      if (nextQuizData?.questions?.length) {
+        setCurrentIndex(0);
+        setSelectedAnswers({});
+        setSubmittedQuestions({});
+        setIsFinished(false);
+        setQuestions(nextQuizData.questions);
+      }
+    } catch (error) {
+      console.error('Unable to load the next quiz:', error);
+      setNextQuizError(error.message || 'Unable to load another quiz. Please try again.');
+    } finally {
+      setIsLoadingNextQuiz(false);
+    }
   };
 
   // Score calculation
@@ -389,11 +413,21 @@ export const QuickQuizModal = ({
                 {onNextQuiz && (
                   <button
                     type="button"
-                    onClick={onNextQuiz}
-                    className="px-3.5 py-1.5 rounded-xl bg-[#238636] hover:bg-[#2ea043] text-white text-xs font-semibold flex items-center space-x-1.5 transition-colors cursor-pointer"
+                    onClick={handleNextQuiz}
+                    disabled={isLoadingNextQuiz}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#238636] hover:bg-[#2ea043] disabled:opacity-60 text-white text-xs font-semibold flex items-center space-x-1.5 transition-colors cursor-pointer"
                   >
-                    <span>Next Quiz</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    {isLoadingNextQuiz ? (
+                      <>
+                        <LoaderCircle className="w-3.5 h-3.5 animate-spin" />
+                        <span>Loading Quiz</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Next Quiz</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
                   </button>
                 )}
                 <button
@@ -405,6 +439,11 @@ export const QuickQuizModal = ({
                 </button>
               </div>
             </div>
+          )}
+          {nextQuizError && (
+            <p role="alert" className="w-full text-right text-xs text-rose-300">
+              {nextQuizError}
+            </p>
           )}
         </div>
       </div>

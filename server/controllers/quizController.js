@@ -1,5 +1,10 @@
 import { QuizQuestion, inMemoryQuizQuestions, defaultQuizQuestions } from '../models/Quiz.js';
 import { getDbStatus } from '../config/db.js';
+import { sessionQuizQuestions } from '../../shared/sessionQuizQuestions.mjs';
+import { LEVEL_QUESTION_COUNTS } from '../../shared/quizLevels.mjs';
+
+const isGeneratedSessionSummary = (question) =>
+  question.tags?.some((tag) => String(tag).toLowerCase() === 'session summary');
 
 // Get questions list with filtering
 export const getQuizzes = async (req, res) => {
@@ -39,14 +44,27 @@ export const getQuizzes = async (req, res) => {
         filter.question = { $regex: search, $options: 'i' };
       }
 
-      const questions = await QuizQuestion.find(filter).sort({ sessionNumber: 1, createdAt: -1 });
+      let questions = await QuizQuestion.find(filter).sort({ sessionNumber: 1, createdAt: -1 });
+      const requiredCount = LEVEL_QUESTION_COUNTS[difficulty];
+      if (requiredCount) {
+        questions = questions.filter((question) => !isGeneratedSessionSummary(question));
+        const existingQuestionTexts = new Set(questions.map((question) => question.question));
+        const fallbackQuestions = questions.length < requiredCount ? sessionQuizQuestions.filter(
+          (question) => question.difficulty === difficulty &&
+            !isGeneratedSessionSummary(question) &&
+            !existingQuestionTexts.has(question.question)
+        ) : [];
+        questions = [...questions, ...fallbackQuestions];
+      }
       return res.json({
         success: true,
         count: questions.length,
         questions,
       });
     } else {
-      let results = [...inMemoryQuizQuestions];
+      let results = difficulty && difficulty !== 'all'
+        ? [...inMemoryQuizQuestions, ...sessionQuizQuestions]
+        : [...inMemoryQuizQuestions];
 
       if (sessionNumber !== undefined && sessionNumber !== '' && sessionNumber !== 'all') {
         const num = parseInt(sessionNumber, 10);
@@ -57,6 +75,7 @@ export const getQuizzes = async (req, res) => {
       }
       if (difficulty && difficulty !== 'all') {
         results = results.filter((q) => q.difficulty.toLowerCase() === difficulty.toLowerCase());
+        results = results.filter((question) => !isGeneratedSessionSummary(question));
       }
       if (search) {
         const q = search.toLowerCase();

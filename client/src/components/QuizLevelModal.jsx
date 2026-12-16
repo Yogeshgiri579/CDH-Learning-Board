@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BookOpen, LoaderCircle, X } from 'lucide-react';
 import { api } from '../services/api';
+import { LEVEL_QUESTION_COUNTS, selectLevelQuizQuestions } from '../utils/levelQuiz';
 import { shuffleQuizAnswers } from '../utils/shuffleQuizAnswers';
 
 const LEVELS = [
@@ -8,32 +9,26 @@ const LEVELS = [
     difficulty: 'Beginner',
     title: 'Basic',
     description: 'Build confidence with the fundamentals.',
+    questionCount: LEVEL_QUESTION_COUNTS.Beginner,
     color: 'text-emerald-300 border-emerald-700/70 hover:border-emerald-400',
   },
   {
     difficulty: 'Intermediate',
     title: 'Intermediate',
     description: 'Apply concepts to practical scenarios.',
+    questionCount: LEVEL_QUESTION_COUNTS.Intermediate,
     color: 'text-sky-300 border-sky-700/70 hover:border-sky-400',
   },
   {
     difficulty: 'Advanced',
     title: 'Advanced',
     description: 'Challenge yourself with deeper concepts.',
+    questionCount: LEVEL_QUESTION_COUNTS.Advanced,
     color: 'text-violet-300 border-violet-700/70 hover:border-violet-400',
   },
 ];
 
 const quizQuestionCache = new Map();
-
-const shuffleQuestions = (questions) => {
-  const shuffled = [...questions];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-  }
-  return shuffled;
-};
 
 export function QuizLevelModal({ isOpen, onClose, onStart }) {
   const [loadingDifficulty, setLoadingDifficulty] = useState('');
@@ -61,7 +56,7 @@ export function QuizLevelModal({ isOpen, onClose, onStart }) {
         return;
       }
 
-      const selectedQuestions = shuffleQuestions(questions).slice(0, 10);
+      const selectedQuestions = selectLevelQuizQuestions(questions, difficulty);
       onStart({
         id: `level-${difficulty.toLowerCase()}`,
         title: `${difficulty} Level Quiz`,
@@ -70,7 +65,7 @@ export function QuizLevelModal({ isOpen, onClose, onStart }) {
       });
     } catch (error) {
       console.error(`Unable to load ${difficulty} quiz:`, error);
-      setErrorMessage('Unable to load quizzes. Please try again.');
+      setErrorMessage(error.message || 'Unable to load quizzes. Please try again.');
     } finally {
       setLoadingDifficulty('');
     }
@@ -119,6 +114,7 @@ export function QuizLevelModal({ isOpen, onClose, onStart }) {
               <span>
                 <span className="block font-bold text-white">{level.title}</span>
                 <span className="block text-xs text-[#8b949e] mt-1">{level.description}</span>
+                <span className="block text-xs text-[#8b949e] mt-1">{level.questionCount} questions</span>
               </span>
               {loadingDifficulty === level.difficulty && (
                 <LoaderCircle className="w-5 h-5 animate-spin flex-shrink-0" />

@@ -16,6 +16,7 @@ import { LeaderboardModal } from './components/LeaderboardModal';
 import { Footer } from './components/Footer';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { getQuizForSession, getQuizForModule } from './data/quizzes';
+import { selectLevelQuizQuestions } from './utils/levelQuiz';
 import { shuffleQuizAnswers } from './utils/shuffleQuizAnswers';
 import { 
   Search, 
@@ -188,7 +189,24 @@ export function App() {
     });
   };
 
-  const handleOpenNextQuiz = (currentSession, moduleId) => {
+  const handleOpenNextQuiz = async (currentSession, moduleId, quizData) => {
+    if (quizData?.difficulty) {
+      const response = await api.getQuizzes({ difficulty: quizData.difficulty });
+      if (!response?.success) {
+        throw new Error(response?.message || 'Unable to load another quiz. Please try again.');
+      }
+
+      const selectedQuestions = selectLevelQuizQuestions(
+        response.questions || [],
+        quizData.difficulty,
+        quizData.questions
+      );
+      return {
+        ...quizData,
+        questions: shuffleQuizAnswers(selectedQuestions),
+      };
+    }
+
     let nextSession;
 
     if (currentSession) {
@@ -502,7 +520,8 @@ export function App() {
           onOpenReader={handleOpenGitHub}
           onNextQuiz={() => handleOpenNextQuiz(
             quizModalState.session,
-            quizModalState.quizData?.moduleId
+            quizModalState.quizData?.moduleId,
+            quizModalState.quizData
           )}
           onQuizProgress={() => setLeaderboardRefreshKey((key) => key + 1)}
         />
