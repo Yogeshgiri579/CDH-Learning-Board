@@ -8,7 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed:admin": "node scripts/initAdmin.js",
-    "migrate:session-10-quiz": "node scripts/migrateSession10Quiz.js"
+    "migrate:quiz-question-quality": "node scripts/migrateQuizQuestionQuality.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

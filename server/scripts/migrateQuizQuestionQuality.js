@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { QuizQuestion } from '../models/Quiz.js';
+import { defaultQuizQuestions, QuizQuestion } from '../models/Quiz.js';
 import { sessionQuizQuestions } from '../../shared/sessionQuizQuestions.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +25,22 @@ const replacements = [
     tag: 'AccessKeys',
     oldQuestion: 'What is an IAM Access Key + Secret Key used for in AWS?',
   },
+  {
+    tag: 'MultiAZ',
+    oldQuestion: 'What is Amazon RDS Multi-AZ deployment?',
+    sessionNumber: 17,
+  },
+  {
+    tag: 'Release',
+    oldQuestion: 'What is an Azure DevOps Release Pipeline?',
+    sessionNumber: 54,
+  },
+  {
+    tag: 'Hypervisors',
+    oldQuestion: 'What is the difference between Type 1 and Type 2 hypervisors?',
+    source: 'defaults',
+    sessionNumber: 2,
+  },
 ];
 
 const connectAndMigrate = async () => {
@@ -33,14 +49,18 @@ const connectAndMigrate = async () => {
 
   let missingReplacements = 0;
   for (const replacement of replacements) {
-    const updatedQuestion = sessionQuizQuestions.find(
+    const sourceQuestions = replacement.source === 'defaults'
+      ? defaultQuizQuestions
+      : sessionQuizQuestions;
+    const sessionNumber = replacement.sessionNumber ?? 10;
+    const updatedQuestion = sourceQuestions.find(
       (question) =>
-        question.sessionNumber === 10 &&
+        question.sessionNumber === sessionNumber &&
         question.tags?.includes(replacement.tag) &&
         !question.tags.includes('Session Summary')
     );
     if (!updatedQuestion) {
-      throw new Error(`Updated question data not found for ${replacement.tag}`);
+      throw new Error(`Updated question data not found for session ${sessionNumber} ${replacement.tag}`);
     }
 
     const update = {
@@ -52,25 +72,25 @@ const connectAndMigrate = async () => {
       tags: updatedQuestion.tags,
     };
     const result = await QuizQuestion.updateOne(
-      { sessionNumber: 10, question: replacement.oldQuestion },
+      { sessionNumber: updatedQuestion.sessionNumber, question: replacement.oldQuestion },
       { $set: update }
     );
 
     if (result.matchedCount === 0) {
       const refreshResult = await QuizQuestion.updateOne(
-        { sessionNumber: 10, question: updatedQuestion.question },
+        { sessionNumber: updatedQuestion.sessionNumber, question: updatedQuestion.question },
         { $set: update }
       );
       if (refreshResult.matchedCount === 0) {
         missingReplacements += 1;
-        console.error(`No matching Session 10 question found for ${replacement.tag}.`);
+        console.error(`No matching question found for ${replacement.tag}.`);
         continue;
       }
-      console.log(`Verified Session 10 ${replacement.tag} question.`);
+      console.log(`Verified ${replacement.tag} question.`);
       continue;
     }
 
-    console.log(`Updated Session 10 ${replacement.tag} question.`);
+    console.log(`Updated ${replacement.tag} question.`);
   }
 
   if (missingReplacements > 0) {
@@ -81,7 +101,7 @@ const connectAndMigrate = async () => {
 try {
   await connectAndMigrate();
 } catch (error) {
-  console.error('Unable to migrate Session 10 quiz questions:', error.message);
+  console.error('Unable to migrate quiz question content:', error.message);
   process.exitCode = 1;
 } finally {
   await mongoose.disconnect();

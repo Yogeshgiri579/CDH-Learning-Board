@@ -122,12 +122,12 @@ export const defaultQuizQuestions = [
     _id: 'q_s2_1',
     sessionNumber: 2,
     moduleId: 'm1',
-    question: 'What is the primary difference between Type 1 and Type 2 Hypervisors?',
+    question: 'A VM host must run directly on physical hardware while another setup runs inside a desktop OS. Which distinction is correct?',
     options: [
-      'Type 1 runs directly on bare-metal hardware; Type 2 runs on top of a host operating system.',
-      'Type 1 is only for Linux; Type 2 is only for Windows.',
-      'Type 1 virtualizes software; Type 2 virtualizes containers.',
-      'Type 1 requires no CPU virtualization extensions.'
+      'Type 1 is hosted by an OS; Type 2 runs directly on the hardware.',
+      'Type 1 runs on hardware; Type 2 runs as an application within a host OS.',
+      'Type 1 is limited to servers; Type 2 is limited to developer laptops.',
+      'Type 1 requires virtualization support; Type 2 relies on emulation instead.'
     ],
     correctIndex: 0,
     explanation: 'Type 1 hypervisors (ESXi, KVM, Hyper-V) run bare-metal without an intermediate operating system, yielding maximum I/O throughput and lower latency.',
