@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { applyBeginnerQuestionRewrites } from '../../shared/quizBeginnerRewrites.mjs';
 
 const quizQuestionSchema = new mongoose.Schema(
   {
@@ -49,7 +50,7 @@ const quizQuestionSchema = new mongoose.Schema(
 export const QuizQuestion = mongoose.model('QuizQuestion', quizQuestionSchema);
 
 // Initial curated questions pool for in-memory and seeding
-export const defaultQuizQuestions = [
+const defaultQuizQuestionsRaw = [
   {
     _id: 'q_s0_1',
     sessionNumber: 0,
@@ -306,5 +307,7 @@ export const defaultQuizQuestions = [
     createdAt: new Date().toISOString(),
   }
 ];
+
+export const defaultQuizQuestions = applyBeginnerQuestionRewrites(defaultQuizQuestionsRaw);
 
 export let inMemoryQuizQuestions = [...defaultQuizQuestions];

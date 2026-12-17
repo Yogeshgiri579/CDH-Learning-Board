@@ -16,6 +16,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import fs from 'fs';
 import { buildSessionSummaryQuizzes } from '../utils/sessionQuizGenerator.js';
+import { applyBeginnerQuestionRewrites } from '../../shared/quizBeginnerRewrites.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, '../.env') });
@@ -676,7 +677,8 @@ async function main() {
     process.stdout.write(`  ✓ S${String(sessionNumber).padStart(2,'0')} | file: ${usedFile.substring(0,55)} | ${title.substring(0,45)}\n`);
   }
 
-  const quizQuestions = buildSessionSummaryQuizzes(sessionRecords, ALL_QUIZ_QUESTIONS);
+  const curatedQuizQuestions = applyBeginnerQuestionRewrites(ALL_QUIZ_QUESTIONS);
+  const quizQuestions = buildSessionSummaryQuizzes(sessionRecords, curatedQuizQuestions);
   const quizBankSource = `// Auto-generated from the selected primary notes for every session.\nexport const sessionQuizQuestions = [\n${quizQuestions.map((question) => `  ${JSON.stringify(question)}`).join(',\n')}\n];\n`;
   fs.writeFileSync(join(__dirname, '../../shared/sessionQuizQuestions.mjs'), quizBankSource, 'utf8');
 
