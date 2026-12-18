@@ -22,6 +22,7 @@ function cleanText(text) {
     .replace(/\*([^*]+)\*/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/^[-*+]\s+/gm, '')
+    .replace(/^(?:answer|ans|a)\s*[:.-]\s*/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -53,21 +54,53 @@ for (const entry of rawData) {
   }
 }
 
-// Build pool of unique distractor strings
-const distractorPool = Array.from(new Set(allItems.map((i) => i.correctOpt)));
+// Group unique distractor strings by sessionNumber and by moduleId
+const poolBySession = new Map();
+const poolByModule = new Map();
+for (const item of allItems) {
+  if (!poolBySession.has(item.sessionNumber)) poolBySession.set(item.sessionNumber, []);
+  const sPool = poolBySession.get(item.sessionNumber);
+  if (!sPool.includes(item.correctOpt)) sPool.push(item.correctOpt);
+
+  if (!poolByModule.has(item.moduleId)) poolByModule.set(item.moduleId, []);
+  const mPool = poolByModule.get(item.moduleId);
+  if (!mPool.includes(item.correctOpt)) mPool.push(item.correctOpt);
+}
+const globalPool = Array.from(new Set(allItems.map((i) => i.correctOpt)));
+
+const difficultyForModule = (moduleId) => {
+  if (moduleId === 'm1' || moduleId === 'm2') return 'Beginner';
+  if (['m3', 'm4', 'm5', 'm6'].includes(moduleId)) return 'Intermediate';
+  return 'Advanced';
+};
+
+const pickDistractors = (pool, correctOpt, seed, existing) => {
+  if (!pool || pool.length === 0) return;
+  let cursor = seed % pool.length;
+  let attempts = 0;
+  while (existing.length < 4 && attempts < pool.length) {
+    const candidate = pool[cursor];
+    if (candidate !== correctOpt && !existing.includes(candidate)) {
+      existing.push(candidate);
+    }
+    cursor = (cursor + 1) % pool.length;
+    attempts += 1;
+  }
+};
 
 const mcqs = allItems.map((item, idx) => {
   const options = [item.correctOpt];
-  let cursor = (idx * 7 + item.sessionNumber * 13 + 3) % distractorPool.length;
-  let attempts = 0;
+  const seed = idx * 7 + item.sessionNumber * 13 + 3;
 
-  while (options.length < 4 && attempts < distractorPool.length) {
-    const candidate = distractorPool[cursor];
-    if (candidate !== item.correctOpt && !options.includes(candidate)) {
-      options.push(candidate);
-    }
-    cursor = (cursor + 1) % distractorPool.length;
-    attempts += 1;
+  // 1. Prefer same-session distractors
+  pickDistractors(poolBySession.get(item.sessionNumber), item.correctOpt, seed, options);
+  // 2. Fall back to same-module distractors
+  if (options.length < 4) {
+    pickDistractors(poolByModule.get(item.moduleId), item.correctOpt, seed, options);
+  }
+  // 3. Final fallback to global pool
+  if (options.length < 4) {
+    pickDistractors(globalPool, item.correctOpt, seed, options);
   }
 
   // Deterministic shuffle
@@ -83,7 +116,7 @@ const mcqs = allItems.map((item, idx) => {
     options,
     correctIndex,
     explanation: item.explanation,
-    difficulty: 'Intermediate',
+    difficulty: difficultyForModule(item.moduleId),
     tags: [`Session ${item.sessionNumber}`, 'Interview Q&A'],
   };
 });
